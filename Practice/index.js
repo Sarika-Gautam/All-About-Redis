@@ -6,13 +6,13 @@ import Redis from "ioredis"
 import jwt from "jsonwebtoken"
 import bcrypt from "bcryptjs"
 import cookieParser from "cookie-parser"
-
+import rateLimitter from "./middleware/ratelimit.js"
 dotenv.config()
 
-const port = process.env.PORT || 5000
+const port = process.env.PORT || 8000
 const app = express()
 
-const redis = new Redis(process.env.REDIS_URI)
+export const redis = new Redis(process.env.REDIS_URI)
 
 app.use(express.json())
 app.use(cookieParser())
@@ -35,7 +35,7 @@ app.post("/create", async (req, res) => {
     return res.json(user)
 })
 
-app.get("/create", async (req, res) => {
+app.get("/get", rateLimitter, async (req, res) => {
     const user = await User.find({})
     return res.json(user)
 })
@@ -153,6 +153,20 @@ app.post("/login", async (req, res) => {
     return res.json({
         message: "Login successful"
     })
+})
+
+//logout
+app.post("/logout", async (req, res) => {
+    try {
+        const user = jwt.verify(req.cookies.token, process.env.JWT_SECRET)
+
+        await redis.del(`session:${user.userId}`)
+        res.clearCookie("token", { path: "/" })
+
+        return res.json({ message: "Logged out successfully" })
+    } catch {
+        return res.status(401).json({ message: "Invalid or expired token" })
+    }
 })
 
 app.listen(port, () => {
