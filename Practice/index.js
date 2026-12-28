@@ -22,16 +22,17 @@ app.get("/", (req, res) => {
         message: "hello from Redis Next Phase"
     })
 })
-
+//Without Queue (BULL MQ)
 app.post("/create", async (req, res) => {
     const { name, email, password } = req.body
 
     const user = await User.create({
         name, email, password
     })
-
+    await sendEmail()
     await redis.del("user:all")
-
+    
+    await emailQueue.add("send-email",{email})      //add job
     return res.json(user)
 })
 
